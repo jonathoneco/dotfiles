@@ -89,7 +89,7 @@ The Validation column is a manual command to run after editing that app's config
 | kanata | `config/kanata/kanata.kbd` | `kanata --check` (`validate.sh`) | — | kanata |
 | cmux | `config/cmux/` | — | `CMUX_REAL_ZDOTDIR` in zsh | cmux |
 | agent-dashboard | `config/agent-dashboard/` | — | — | — |
-| nix | `config/nix/` | — | — | nix |
+| nix | `config/nix/` (not tracked) | — | Home Manager in `~/src/nix` owns `nix.conf` and writes it here through the `~/.config/nix` folder link | nix |
 | opencode | `config/opencode/` | — | — | opencode |
 | tmux-sessionizer | `config/tmux-sessionizer/` | — | tmux | — |
 | wireplumber | `config/wireplumber/` | — | — | Linux only. wireplumber |
