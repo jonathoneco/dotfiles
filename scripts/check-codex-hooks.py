@@ -13,8 +13,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "bootstrap.sh").read_text()
 GUARD_MERGE = SOURCE.split('codex_hooks="$HOME/.codex/hooks.json"', 1)[1].split("# 5c'.", 1)[0]
+MODE_REMOVAL = "#" + SOURCE.split("# 5c'''.", 1)[1].split("# 5c''.", 1)[0]
 TRUST_MERGE = SOURCE.split('if command -v python3 >/dev/null 2>&1; then\n  OB_CODEX_HOOKS=', 1)[1].split("\nfi", 1)[0]
-SCRIPT = ('set -eu\ncodex_hooks="$HOME/.codex/hooks.json"\n' + GUARD_MERGE
+SCRIPT = ('set -eu\ncodex_hooks="$HOME/.codex/hooks.json"\n' + GUARD_MERGE + MODE_REMOVAL
           + '\nob_codex_hooks="$HOME/src/openbrain/integrations/agent-memory-client/hooks/codex"\n'
           + 'OB_CODEX_HOOKS=' + TRUST_MERGE)
 
@@ -104,6 +105,38 @@ class BootstrapHooks(unittest.TestCase):
                 bootstrap()
                 self.assertEqual(json.loads(hooks.read_text())["hooks"]["PreToolUse"], [
                     {"matcher": "Bash", "hooks": [{"type": "command", "command": guard, "timeout": 60}]}])
+
+    def test_retired_working_mode_removed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            codex = Path(directory) / ".codex"
+            codex.mkdir()
+            (codex / "config.toml").write_text("")
+            other = {"type": "command", "command": "unowned-handler", "timeout": 7}
+
+            def mode(sub, root="$HOME/src/home"):
+                return {"type": "command", "command": f'm="{root}/mode/hooks/mode.py"; [ ! -f "$m" ] || python3 -I "$m" --codex {sub}', "timeout": 5}
+
+            hooks = codex / "hooks.json"
+            hooks.write_text(json.dumps({"hooks": {
+                "UserPromptSubmit": [{"hooks": [other, mode("prompt")]}],
+                "Stop": [{"hooks": [mode("stop", directory + "/src/skills")]}]}}))
+            path = os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if not p.endswith("mise/shims"))
+            env = dict(os.environ, HOME=directory, PATH=path)
+
+            def bootstrap():
+                result = subprocess.run(["bash", "-c", SCRIPT], env=env, check=True, capture_output=True, text=True)
+                self.assertEqual(result.stderr, "")
+
+            bootstrap()
+            registered = json.loads(hooks.read_text())["hooks"]
+            with self.subTest("the unowned handler stays in its group; the mode handlers and the emptied group go"):
+                self.assertEqual(registered["UserPromptSubmit"], [{"hooks": [other]}])
+                self.assertNotIn("Stop", registered)
+                self.assertNotIn("mode.py", hooks.read_text())
+            with self.subTest("rerun is a no-op"):
+                before = hooks.read_bytes()
+                bootstrap()
+                self.assertEqual(hooks.read_bytes(), before)
 
 
 if __name__ == "__main__":
