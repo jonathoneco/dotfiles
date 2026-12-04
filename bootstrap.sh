@@ -239,7 +239,7 @@ if [[ "$sessionizer_ready" == "true" ]]; then
   # Ask herdr what it has, but never let the answer take bootstrap down. A
   # herdr whose server outlives a client upgrade exits non-zero on every
   # command, and under set -e that aborted every section below this one —
-  # skill links, codex seeds, environment notes — none of which involve herdr.
+  # skill links, codex seeds, Claude Code settings — none of which involve herdr.
   # Missing dependencies already warn and skip above; a herdr that cannot
   # answer is the same kind of "cannot set up sessionizer right now".
   if plugin_json=$(herdr plugin list --plugin sessionizer --json 2>&1); then
@@ -614,49 +614,12 @@ PY
 fi
 
 # ────────────────────────────────────────────────────────────────────────────
-# 5d. Machine environment notes (seed-if-absent)
+# 5d. Agent run output
 #
-# The agent-notes skill keeps machine facts in machine/<host>/, so always-loaded
-# rules stay OS-neutral and any machine can read the others' facts (package
-# manager, WM, terminal, notifier). The agent-notes folder syncs across machines.
-# Seeded once per machine with that machine's row; accretes locally, never
-# overwritten. agent-runs holds bulk run output and never syncs.
+# agent-runs holds bulk run output and never syncs.
 # ────────────────────────────────────────────────────────────────────────────
-mkdir -p "$HOME/.local/state/agent-notes" "$HOME/.local/state/agent-runs"
-chmod 700 "$HOME/.local/state/agent-notes" "$HOME/.local/state/agent-runs"
-if [[ "$OS_TYPE" == "darwin" ]]; then
-  note_host="garden-book"
-else
-  note_host="$(hostname -s)"
-fi
-case "$note_host" in
-  garden-book|garden-pad|garden-pop) ;;
-  *) note_host="" ;;
-esac
-env_notes="$HOME/.local/state/agent-notes/machine/$note_host/environment.md"
-if [[ -z "$note_host" ]]; then
-  echo "Skipped machine environment notes: unknown host $(hostname -s)"
-elif [[ ! -e "$env_notes" ]]; then
-  mkdir -p "$HOME/.local/state/agent-notes/machine/$note_host"
-  if [[ "$OS_TYPE" == "darwin" ]]; then
-    cat > "$env_notes" <<'ENVEOF'
-# This machine (macOS)
-
-- Packages: Homebrew.
-- Aerospace WM, Ghostty terminal.
-- Notifications: `terminal-notifier`.
-ENVEOF
-  else
-    cat > "$env_notes" <<'ENVEOF'
-# This machine (Arch / EndeavourOS)
-
-- Packages: AUR-first — check `paru -Ss <pkg>` before source builds.
-- Sway WM, foot terminal.
-- Notifications: `notify-send` (swaync handles delivery).
-ENVEOF
-  fi
-  echo "Seeded $env_notes"
-fi
+mkdir -p "$HOME/.local/state/agent-runs"
+chmod 700 "$HOME/.local/state/agent-runs"
 
 # ────────────────────────────────────────────────────────────────────────────
 # 5f. Claude Code settings (repo-owned keys merged into a machine-local file)
