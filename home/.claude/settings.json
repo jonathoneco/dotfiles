@@ -67,16 +67,6 @@
             "command": "h=\"$HOME/.claude/hooks/watch-bg-guard.sh\"; [ ! -f \"$h\" ] || sh \"$h\""
           }
         ]
-      },
-      {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|Agent|Task|mcp__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "m=\"$HOME/src/home/mode/hooks/mode.py\"; [ ! -f \"$m\" ] || python3 -I \"$m\" pretool",
-            "timeout": 5
-          }
-        ]
       }
     ],
     "SessionStart": [
@@ -98,38 +88,6 @@
             "type": "command",
             "command": "sh \"$HOME/.claude/hooks/openbrain-user-prompt-submit.sh\"",
             "timeout": 20
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "m=\"$HOME/src/home/mode/hooks/mode.py\"; [ ! -f \"$m\" ] || python3 -I \"$m\" prompt",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Bash|Read|Grep|Glob|WebFetch|Agent|Task",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "m=\"$HOME/src/home/mode/hooks/mode.py\"; [ ! -f \"$m\" ] || python3 -I \"$m\" posttool",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "m=\"$HOME/src/home/mode/hooks/mode.py\"; [ ! -f \"$m\" ] || python3 -I \"$m\" stop",
-            "timeout": 5
           }
         ]
       }

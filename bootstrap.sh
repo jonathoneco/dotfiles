@@ -274,7 +274,7 @@ fi
 # ────────────────────────────────────────────────────────────────────────────
 home_repo="$HOME/src/home"
 if [[ ! -d "$home_repo" ]]; then
-  echo "NOTE: ~/src/home missing — user rules, skills and working-mode hooks will dangle."
+  echo "NOTE: ~/src/home missing — user rules and skills will dangle."
   echo "      gh repo clone jonathoneco/home ~/src/home"
 elif ! command -v npx >/dev/null 2>&1; then
   echo "NOTE: npx missing — pinned skills in ~/src/home/skills-lock.json not restored"
@@ -524,46 +524,23 @@ elif [[ ! -d "$ob_codex_hooks" ]]; then
 fi
 
 # ────────────────────────────────────────────────────────────────────────────
-# 5c'''. Codex working-mode hooks (idempotent merge)
+# 5c'''. Codex working-mode hooks (idempotent removal)
 #
-# Home's mode/ has the agent load the principle skills at the moments they
-# apply (~/src/home/mode/README.md). Claude gets its hooks from
-# home/.claude/settings.json; Codex's merge into ~/.codex/hooks.json here, appended
-# like the others. Each event runs one working-mode command: the merge drops
-# every handler that runs the skills checkout's mode.py, however its home path
-# is spelled, and any group that leaves empty, before it adds home's. Each
-# command skips quietly when the script is missing, so a machine without the
-# checkout runs no hook rather than a failing one.
+# Home's working-mode hook is retired. Every handler that runs its mode.py goes,
+# however its home path is spelled, then any group and event that leaves empty.
+# Other handlers keep their groups and their order.
 # ────────────────────────────────────────────────────────────────────────────
 if [[ -s "$codex_hooks" ]] && command -v jq >/dev/null 2>&1; then
-  mode_merge_hook() { # event subcommand timeout [matcher]
-    local event=$1 timeout=$3 matcher=${4:-}
-    # shellcheck disable=SC2016 # $HOME and $m expand when Codex runs the hook
-    local cmd='m="$HOME/src/home/mode/hooks/mode.py"; [ ! -f "$m" ] || python3 -I "$m" --codex '"$2"
-    # Handlers running the skills checkout's mode.py go first, whether written with
-    # $HOME or an expanded home path, then any group they leave empty.
-    # An entry already holding the command gets this matcher; otherwise one is appended.
-    local merged
-    merged=$(jq --arg cmd "$cmd" --arg ev "$event" --argjson t "$timeout" --arg m "$matcher" '
-      def set_matcher: if $m == "" then del(.matcher) else .matcher = $m end;
-      def owns: any(.hooks[]?; .command == $cmd);
-      def legacy: .command // "" | contains("/src/skills/mode/hooks/mode.py");
-      .hooks[$ev] = ((.hooks[$ev] // []) | map(.hooks |= map(select(legacy | not)))
-                     | map(select((.hooks | length) > 0)))
-      | if any(.hooks[$ev][]?; owns)
-      then .hooks[$ev] |= map(if owns then set_matcher else . end)
-      else .hooks[$ev] = ((.hooks[$ev] // []) + [({} | set_matcher)
-             + {hooks: [{type: "command", command: $cmd, timeout: $t}]}])
-      end' "$codex_hooks") || return
-    if [[ "$merged" != "$(cat "$codex_hooks")" ]]; then
-      printf '%s\n' "$merged" > "$codex_hooks"
-      echo "Merged working-mode $event hook into ~/.codex/hooks.json"
-    fi
-  }
-  mode_merge_hook UserPromptSubmit prompt 5
-  mode_merge_hook PreToolUse pretool 5 'apply_patch|Bash|spawn_agent|mcp__.*'
-  mode_merge_hook PostToolUse posttool 5 'apply_patch|Bash'
-  mode_merge_hook Stop stop 5
+  if pruned=$(jq '
+    .hooks |= with_entries(
+      .value |= (map(
+        .hooks |= map(select((.command // "" | contains("/mode/hooks/mode.py")) | not))
+      ) | map(select((.hooks | length) > 0)))
+    ) | .hooks |= with_entries(select((.value | length) > 0))' "$codex_hooks") \
+    && [[ "$pruned" != "$(cat "$codex_hooks")" ]]; then
+    printf '%s\n' "$pruned" > "$codex_hooks"
+    echo "Removed retired working-mode hooks from ~/.codex/hooks.json"
+  fi
 fi
 
 # ────────────────────────────────────────────────────────────────────────────
@@ -573,8 +550,8 @@ fi
 # approval as a hash of the hook's config entry (event, matcher, command,
 # timeout, async), not of the script. So any edit to the entry, a timeout bump
 # included, silently stops the hook until it is re-approved on every machine.
-# For hooks the repos own (the dotfiles guardrail, the OpenBrain wrappers, the
-# working mode in ~/src/home, and Wrangle's guard and reminders), bootstrap writes the pin itself: those repos already run as
+# For hooks the repos own (the dotfiles guardrail, the OpenBrain wrappers, and
+# Wrangle's guard and reminders), bootstrap writes the pin itself: those repos already run as
 # the user on every machine, so the TUI step added no check. Anything else in
 # the hooks file keeps the manual approval. The hash matches Codex's
 # hook_hash: a key-sorted, compact JSON of the normalized entry.
@@ -591,7 +568,6 @@ owned_prefixes = (
     "scripts/guard-agent-command.sh",
     "scripts/docs-ping-hook.sh",
     "scripts/reminders/engine.mjs",
-    'm="$HOME/src/home/mode/hooks/mode.py"',
 )
 def event_key(name):
     return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()

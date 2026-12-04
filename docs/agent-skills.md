@@ -42,11 +42,11 @@ Codex carries patch text in `apply_patch.command`, so shell guards require a too
 When a group also holds another handler, bootstrap keeps that handler's matcher and
 puts the guard in its own `Bash` group.
 
-Bootstrap step 5c''' replaces an earlier working-mode entry with home's
-`mode/hooks/mode.py` command, so each event runs one working-mode hook.
+Bootstrap step 5c''' removes the retired working-mode entries (any command naming
+`/mode/hooks/mode.py`) from `~/.codex/hooks.json`.
 
 Bootstrap refreshes approval hashes for repo-owned hook entries after merging them.
-This includes the working-mode hooks, Wrangle's guard, the older docs-ping command, and
+This includes Wrangle's guard, the older docs-ping command, and
 `scripts/reminders/engine.mjs` at prompt, pretool, and posttool events.
 It reads the project hook file in `~/src/wrangle/.codex/hooks.json`; it does not
 update the Wrangle checkout or generate that file. Hook entries outside the owned
