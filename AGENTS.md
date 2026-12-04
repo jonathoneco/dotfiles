@@ -89,7 +89,7 @@ The Validation column is a manual command to run after editing that app's config
 | kanata | `config/kanata/kanata.kbd` | `kanata --check` (`validate.sh`) | — | kanata |
 | cmux | `config/cmux/` | — | `CMUX_REAL_ZDOTDIR` in zsh | cmux |
 | agent-dashboard | `config/agent-dashboard/` | — | — | — |
-| nix | `config/nix/` (not tracked) | — | Home Manager in `~/src/nix` owns `nix.conf` and writes it here through the `~/.config/nix` folder link | nix |
+| nix | — (lives in `~/src/nix`) | — | Home Manager in `~/src/nix` owns `~/.config/nix/` as a real folder (`nix.conf`, plus garden-pad's `github-token.conf`). Keep nix files out of `config/`: Stow would link anything under `config/nix/` back into `~/.config/nix` | nix |
 | opencode | `config/opencode/` | — | — | opencode |
 | tmux-sessionizer | `config/tmux-sessionizer/` | — | tmux | — |
 | wireplumber | `config/wireplumber/` | — | — | Linux only. wireplumber |

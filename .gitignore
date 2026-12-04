@@ -24,8 +24,6 @@ config/zsh/.zsh_sessions/
 
 # Written on the hosts by tools, not edited by hand
 config/environment.d/10-home-manager.conf
-config/nix/github-token.conf
-config/nix/nix.conf
 config/herdr/*.log
 config/herdr/session.json
 config/herdr/session-history.json
