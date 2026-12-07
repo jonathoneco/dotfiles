@@ -1,14 +1,16 @@
 # Global agent skills and rules
 
 Every skill and the global rules come from Jon's home repo, checked out at
-`~/src/home` ([`jonathoneco/home`](https://github.com/jonathoneco/home)). This
-repo carries only the three links that reach it:
+`~/src/home` ([`jonathoneco/home`](https://github.com/jonathoneco/home)), and so
+do the subagents. This repo carries only the five links that reach it:
 
 | Link | Target | Read by |
 |---|---|---|
 | `home/.agents/AGENTS.md` | `../../../home/rules/global.md` | every harness, through `home/.claude/CLAUDE.md`, `home/.codex/AGENTS.md` and `home/.pi/agent/AGENTS.md` |
 | `home/.agents/skills` | `../../../home/.agents/skills` | Codex, at `~/.agents/skills` |
 | `home/.claude/skills` | `../.agents/skills` | Claude Code and Pi, at `~/.claude/skills` (bootstrap step 5) |
+| `home/.claude/agents` | `../../../home/subagents/claude` | Claude Code, at `~/.claude/agents` (bootstrap step 5) |
+| `home/.codex/agents` | `../../../home/subagents/codex` | Codex, at `~/.codex/agents` (bootstrap step 5) |
 
 `validate.sh` fails when a link reads any other target, and `validate.sh --deployed`
 fails when `~/.agents/AGENTS.md` or `~/.claude/skills` resolves outside `~/src/home`.
@@ -26,6 +28,20 @@ step prints a NOTE if the lock changes anyway. `-a codex` keeps the skills in
 `.agents/skills/` alone; by default the restore also links each into a
 `.claude/skills/` folder, and home keeps no `.claude/`. Home's `vendored.md` records where each
 third-party skill comes from.
+
+## Plugins: pstack and the Pocock skills
+
+`home/.claude/settings.json` records each plugin once: `enabledPlugins` turns
+`pstack@cursor-plugins` and `mattpocock-skills@mattpocock` on, and
+`extraKnownMarketplaces` pins `cursor/plugins` and `mattpocock/skills` to a git
+ref. Bootstrap step 5f writes both keys into `~/.claude/settings.json`, and step
+5g installs each enabled plugin at its marketplace's ref, for Claude Code
+(`claude plugin marketplace add`, `install`, `update`) and for Codex (`codex
+plugin marketplace add --ref`, `codex plugin add`). Like every repo-owned key,
+5f writes `extraKnownMarketplaces` whole, so a marketplace only one machine
+declares is dropped there. To move a pin, change its `ref` and rerun bootstrap;
+home's `rules/pstack/codex.md` names the pstack pin too, so move it there in a
+home PR.
 
 ## Changing a skill or rule
 
