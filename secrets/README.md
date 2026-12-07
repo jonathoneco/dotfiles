@@ -64,6 +64,32 @@ For a one-off direct Claude session on a configured machine:
 env -u ANTHROPIC_BASE_URL -u ANTHROPIC_AUTH_TOKEN claude
 ```
 
+## `~/.config/executor/script-api-key`
+
+Not in this directory. This mode-`0600` file holds the host's Executor script
+key (home's `facts/executor/deployment.md`, Executor CLI). It acts as Jon across
+his Executor account; the toolkit URL a client calls is what limits it. When it exists,
+Zsh exports it as `EXECUTOR_SCRIPT_KEY`. A Codex or Claude Code MCP entry for an
+Executor toolkit can then send it as a bearer header instead of an OAuth
+sign-in, which lapses with no refresh token:
+
+```toml
+# ~/.codex/config.toml (machine-local)
+[mcp_servers.executor-base]
+url = "https://executor.tail630c10.ts.net/mcp/toolkits/base"
+bearer_token_env_var = "EXECUTOR_SCRIPT_KEY"
+```
+
+```json
+// ~/.claude.json, via `claude mcp add-json`
+{"type": "http", "url": "https://executor.tail630c10.ts.net/mcp/toolkits/base",
+ "headers": {"Authorization": "Bearer ${EXECUTOR_SCRIPT_KEY}"}}
+```
+
+T3 Code does not start from a login shell, so a host whose T3 agents use these
+entries also passes the key to `t3code.service` (home's
+`facts/executor/deployment.md` names the hosts and the drop-in).
+
 ## Rules
 
 - Never commit a real secret; keep `chmod 600` on every one of these files.
