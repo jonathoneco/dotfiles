@@ -102,3 +102,13 @@ if [[ -r "$cli_proxy_api_key_file" ]]; then
   export CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1
 fi
 unset cli_proxy_api_key_file
+
+# Executor script key, for Codex and Claude Code MCP entries that send it as a
+# bearer header (`bearer_token_env_var` and `Bearer ${EXECUTOR_SCRIPT_KEY}`)
+# instead of an OAuth sign-in. Machines without the file export nothing.
+executor_script_key_file="$HOME/.config/executor/script-api-key"
+if [[ -r "$executor_script_key_file" ]]; then
+  EXECUTOR_SCRIPT_KEY="$(<"$executor_script_key_file")"
+  export EXECUTOR_SCRIPT_KEY
+fi
+unset executor_script_key_file
