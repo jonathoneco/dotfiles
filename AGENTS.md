@@ -24,6 +24,7 @@ GNU Stow-managed configs, deployed to two machines: EndeavourOS (Arch) / Sway an
 | `~/.config/systemd/user/*.service` | `dotfiles/config/systemd/user/*.service` | `~/.config/systemd/user/` is a real directory systemd manages alongside `*.target.wants/` symlinks; full-directory stow would conflict. Bootstrap iterates the dotfiles source and creates per-file symlinks. |
 | `~/.claude/settings.json` | `dotfiles/home/.claude/settings.json` | A real file, not a link: `/model` writes the default model into it, and that choice is per machine. Bootstrap step 5f seeds it once and, on every run, overwrites each repo-owned top-level key while leaving `model` alone; the repo copy carries no `model` key. `validate.sh --deployed` reports drift on the repo-owned keys. |
 | `~/.claude/skills` | `dotfiles/home/.claude/skills` | `~/.claude/` is a real runtime directory (auth, projects, prompts) stow can't fold; only the skills link is dotfile-tracked. It leads on through `home/.agents/skills` to `~/src/home/.agents/skills`. Pi reads the same folder via its `settings.json`. |
+| `~/.claude/agents`, `~/.codex/agents` | `dotfiles/home/.claude/agents`, `dotfiles/home/.codex/agents` | Same reason as the skills link (step 5). They lead on to `~/src/home/subagents/claude` and `~/src/home/subagents/codex`, one subagent format per harness. |
 | `/etc/NetworkManager/conf.d/10-dns-systemd-resolved.conf` | `dotfiles/share/networkmanager/10-dns-systemd-resolved.conf` | Copied by bootstrap so NetworkManager feeds DNS into `systemd-resolved`; bootstrap also enables `systemd-resolved` and points `/etc/resolv.conf` at the resolved stub for Tailscale compatibility. Arch only. |
 | `/etc/systemd/resolved.conf.d/90-garden-pad-no-multicast.conf` | `dotfiles/share/systemd-resolved/90-garden-pad-no-multicast.conf` | garden-pad only. Jon installs this root-owned drop-in by hand to turn off LLMNR and mDNS; it is not part of bootstrap. |
 | `~/.config/herdr/plugins/config/sessionizer/config.toml` | `dotfiles/share/herdr/sessionizer.toml` | Herdr owns `~/.config/herdr/plugins/` for installed plugin code and runtime state, so bootstrap installs Sessionizer and links only its managed config. |
@@ -46,6 +47,10 @@ Most of this doc (the Config Registry's "Linux only" rows, the Dependency Graph,
 **Canonical rules:** `home/.agents/AGENTS.md` — the single global rules file, a link to `rules/global.md` in the sibling `~/src/home` checkout, which that repo's `scripts/build-rules` builds from its `rules/core.md` and `rules/personal.md`. Rules are edited there, through a home PR. Every harness surface is a symlink to it, so there is one copy and no forks: `home/.claude/CLAUDE.md`, `home/.codex/AGENTS.md`, and `home/.pi/agent/AGENTS.md`. `validate.sh` fails if any of them stops being a resolving symlink, or if `home/.agents/AGENTS.md` reads any other target. Giving one harness its own file means deliberately breaking its symlink.
 
 **Global skills:** every skill lives in `~/src/home/.agents/skills`. `home/.agents/skills` is one link to it, which Codex reads at `~/.agents/skills`, and `home/.claude/skills` links to that for Claude Code (bootstrap step 5) and Pi. `~/src/home` is a prerequisite; bootstrap step 4b restores its pinned third-party skills. `docs/agent-skills.md` has the links and the restore.
+
+**Plugins:** `home/.claude/settings.json` turns on pstack and the Pocock skills and pins their marketplaces (`cursor/plugins` and `mattpocock/skills`) to one ref each. Bootstrap step 5g reads that pin and installs both plugins for Claude Code and Codex, moving any host on another version onto it. Change the version only there; `docs/agent-skills.md` has the details.
+
+**Subagents:** `~/src/home/subagents/` holds them, one format per harness; the `~/.claude/agents` and `~/.codex/agents` links above load them.
 
 **Per-repo project skills:** live in each project repo (e.g. Wrangle's `.agents/skills/`), never here.
 
@@ -328,8 +333,8 @@ dotfiles/
 ├── config/             # → ~/.config/
 ├── home/               # → ~/
 │   ├── .agents/        # Links to the rules and skills in ~/src/home
-│   ├── .claude/        # Claude Code rules symlink, settings, hooks, skills link
-│   ├── .codex/         # Codex config (AGENTS.md symlink, rules seed)
+│   ├── .claude/        # Claude Code rules symlink, settings, hooks, skills and agents links
+│   ├── .codex/         # Codex config (AGENTS.md symlink, rules seed, agents link)
 │   └── .pi/            # Pi config (AGENTS.md symlink, settings)
 ├── applications/       # → ~/.local/share/applications/
 ├── marta/              # → ~/ (macOS only, Marta file manager config)

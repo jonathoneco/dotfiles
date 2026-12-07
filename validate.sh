@@ -279,10 +279,12 @@ for shim in home/.claude/CLAUDE.md home/.codex/AGENTS.md home/.pi/agent/AGENTS.m
 done
 
 # 5. The links into ~/src/home read exactly these targets (docs/agent-skills.md);
-# any other target loads rules or skills from somewhere else.
+# any other target loads rules, skills or subagents from somewhere else.
 for pair in "home/.agents/AGENTS.md ../../../home/rules/global.md" \
             "home/.agents/skills ../../../home/.agents/skills" \
-            "home/.claude/skills ../.agents/skills"; do
+            "home/.claude/skills ../.agents/skills" \
+            "home/.claude/agents ../../../home/subagents/claude" \
+            "home/.codex/agents ../../../home/subagents/codex"; do
     link=${pair%% *} want=${pair#* }
     if [[ -L "$link" && "$(readlink "$link")" == "$want" ]]; then
         pass "$link -> $want"

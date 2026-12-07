@@ -287,26 +287,34 @@ else
 fi
 
 # ────────────────────────────────────────────────────────────────────────────
-# 5. Skill dir symlink
+# 5. Skill and subagent dir symlinks
 #
 # ~/.claude/skills/ lives INSIDE ~/.claude/ (auth.json, projects/, prompts/,
 # etc. that stow can't fold), so stow skips it and this links it to
 # home/.claude/skills. That link leads on through home/.agents/skills to
 # ~/src/home/.agents/skills, the folder Codex reads at ~/.agents/skills (see
 # docs/agent-skills.md). Pi reads the same folder via its settings.json.
+# ~/.claude/agents and ~/.codex/agents link the same way to home's
+# subagents/claude and subagents/codex. A real folder there holds a machine's
+# own subagents, so it is left alone.
 # ────────────────────────────────────────────────────────────────────────────
 ln -sfn "$DOTFILES/home/.claude/skills" "$HOME/.claude/skills"
-
-# Retire the ~/.claude/agents and ~/.claude/commands links. Older stow and
-# bootstrap runs pointed them into home/.claude/agents and .../commands, which
-# the repo no longer carries, so they dangle. Remove only those links.
-for link in "$HOME/.claude/agents" "$HOME/.claude/commands"; do
-  if [[ -L "$link" ]]; then
-    case "$(readlink "$link")" in
-      */dotfiles/home/.claude/agents|*/dotfiles/home/.claude/commands) rm "$link" ;;
-    esac
+for agents in .claude/agents .codex/agents; do
+  if [[ -d "$HOME/$agents" && ! -L "$HOME/$agents" ]]; then
+    echo "WARN: ~/$agents is a real folder; not linking it to ~/src/home/subagents" >&2
+  else
+    ln -sfn "$DOTFILES/home/$agents" "$HOME/$agents"
   fi
 done
+
+# Retire the ~/.claude/commands link. Older stow and bootstrap runs pointed it
+# into home/.claude/commands, which the repo no longer carries, so it dangles.
+# Remove only that link.
+if [[ -L "$HOME/.claude/commands" ]]; then
+  case "$(readlink "$HOME/.claude/commands")" in
+    */dotfiles/home/.claude/commands) rm "$HOME/.claude/commands" ;;
+  esac
+fi
 
 # ────────────────────────────────────────────────────────────────────────────
 # 5b. Codex policy seed (seed-if-absent)
@@ -653,6 +661,62 @@ if command -v jq >/dev/null 2>&1; then
   fi
 else
   echo "WARN: jq missing — ~/.claude/settings.json not merged from the repo"
+fi
+
+# ────────────────────────────────────────────────────────────────────────────
+# 5g. Pinned agent plugins (pstack, the Pocock skills)
+#
+# home/.claude/settings.json is the one record: `enabledPlugins` turns each
+# plugin on, and `extraKnownMarketplaces` pins its marketplace to a git ref.
+# Step 5f has just written both into the live file. This installs every
+# enabled plugin whose marketplace the repo declares, at that ref, for Claude
+# Code and for Codex. Claude Code re-clones a marketplace at the declared ref,
+# and `plugin update` moves an installed plugin to the version that ref offers.
+# Codex refuses to re-add a marketplace from another source or ref, so this
+# removes it first; the removal keeps the plugin's `enabled` entry.
+# home's rules/pstack/codex.md names the same pstack pin.
+# ────────────────────────────────────────────────────────────────────────────
+# codex_marketplace <name>: the "<url>#<ref>" ~/.codex/config.toml records.
+codex_marketplace() {
+  awk -v head="[marketplaces.$1]" '
+    $0 == head { sec = 1; next }
+    /^\[/ { sec = 0 }
+    sec && $1 == "source" { src = $3 }
+    sec && $1 == "ref" { ref = $3 }
+    END { gsub(/"/, "", src); gsub(/"/, "", ref); if (src != "") print src "#" ref }
+  ' "$HOME/.codex/config.toml" 2>/dev/null
+}
+if command -v jq >/dev/null 2>&1; then
+  # One line per plugin: plugin, marketplace, Claude source, git URL, ref.
+  pinned_plugins=$(jq -r '
+    .extraKnownMarketplaces as $markets
+    | .enabledPlugins | to_entries[] | select(.value == true)
+    | (.key | split("@")) as [$plugin, $market]
+    | $markets[$market].source // empty
+    | [$plugin, $market, (.repo // .url),
+       (if .source == "github" then "https://github.com/\(.repo).git" else .url end),
+       (.ref // "")]
+    | @tsv' "$claude_settings_repo")
+  while IFS=$'\t' read -r plugin market claude_source url ref; do
+    [[ -n "$plugin" ]] || continue
+    if command -v claude >/dev/null 2>&1; then
+      { claude plugin marketplace add "$claude_source${ref:+#$ref}" &&
+        claude plugin install "$plugin@$market" &&
+        claude plugin update "$plugin@$market"; } </dev/null ||
+        echo "WARN: Claude Code plugin $plugin@$market not installed at ${ref:-its default branch}" >&2
+    fi
+    if command -v codex >/dev/null 2>&1; then
+      current=$(codex_marketplace "$market")
+      { if [[ "$current" != "$url#$ref" ]]; then
+          if [[ -n "$current" ]]; then codex plugin marketplace remove "$market"; fi &&
+            codex plugin marketplace add "$url" ${ref:+--ref "$ref"}
+        fi &&
+        codex plugin add "$plugin@$market"; } </dev/null ||
+        echo "WARN: Codex plugin $plugin@$market not installed at ${ref:-its default branch}" >&2
+    fi
+  done <<< "$pinned_plugins"
+else
+  echo "WARN: jq missing — pinned agent plugins not installed"
 fi
 
 # ────────────────────────────────────────────────────────────────────────────
